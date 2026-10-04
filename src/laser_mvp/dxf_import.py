@@ -2,44 +2,29 @@
 
 from __future__ import annotations
 
-from itertools import pairwise
 from pathlib import Path
 
-from .models import Part
+from .dxf_check import analyze_dxf
+from .models import Hole, Part
 
 
 def part_from_dxf(path: str | Path, quantity: int, part_id: str | None = None) -> Part:
-    import ezdxf
-    from ezdxf import bbox
-    from ezdxf.math import Vec2
-
-    doc = ezdxf.readfile(str(path))
-    msp = doc.modelspace()
-    extents = bbox.extents(msp)
-    if not extents.has_data:
-        raise ValueError(f"{path}: креслення порожнє")
-
-    cut_length = 0.0
-    open_contours = 0
-    for e in msp.query("LINE ARC CIRCLE LWPOLYLINE POLYLINE SPLINE ELLIPSE"):
-        kind = e.dxftype()
-        if kind == "CIRCLE":
-            cut_length += 2 * 3.141592653589793 * e.dxf.radius
-            continue
-        pts = [Vec2(p) for p in e.flattening(0.05)] if hasattr(e, "flattening") else []
-        if kind == "LINE":
-            pts = [Vec2(e.dxf.start), Vec2(e.dxf.end)]
-        cut_length += sum(a.distance(b) for a, b in pairwise(pts))
-        if kind in ("LWPOLYLINE", "POLYLINE") and not e.is_closed and pts and not pts[0].isclose(pts[-1]):
-            open_contours += 1
-
-    size = extents.size
+    report = analyze_dxf(path)
+    width, height = report.size
+    holes = [
+        Hole(diameter_mm=min(h.bbox[2] - h.bbox[0], h.bbox[3] - h.bbox[1])) for h in report.holes
+    ]
     return Part(
         id=part_id or Path(path).stem,
-        width_mm=float(size.x),
-        height_mm=float(size.y),
+        width_mm=width,
+        height_mm=height,
         quantity=quantity,
         shape="dxf",
-        cut_length_mm=cut_length,
-        open_contours=open_contours,
+        holes=holes,
+        cut_length_mm=report.cut_length,
+        area_mm2=report.net_area if report.open_contours == 0 else None,
+        open_contours=report.open_contours,
+        dxf_path=str(path),
+        # small_hole перевіряє validate_order з товщиною із заявки
+        dxf_issues=[i for i in report.issues if i.code != "small_hole"],
     )

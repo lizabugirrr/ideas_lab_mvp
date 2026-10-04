@@ -10,6 +10,14 @@ from typing import Any
 
 
 @dataclass
+class Issue:
+    level: str  # "error" | "warning"
+    code: str
+    message: str
+    part_id: str | None = None
+
+
+@dataclass
 class Hole:
     diameter_mm: float
     count: int = 1
@@ -27,6 +35,9 @@ class Part:
     cut_length_mm: float | None = None
     area_mm2: float | None = None
     open_contours: int = 0
+    dxf_path: str | None = None
+    # Зауваження, знайдені під час аналізу креслення (див. dxf_check.py)
+    dxf_issues: list[Issue] = field(default_factory=list)
 
     @property
     def net_area_mm2(self) -> float:
@@ -54,7 +65,14 @@ class Part:
         return 1 + sum(h.count for h in self.holes)
 
     @classmethod
-    def from_dict(cls, d: dict[str, Any]) -> Part:
+    def from_dict(cls, d: dict[str, Any], base_dir: Path | None = None) -> Part:
+        if "dxf" in d:
+            from .dxf_import import part_from_dxf
+
+            dxf = Path(d["dxf"])
+            if base_dir is not None and not dxf.is_absolute():
+                dxf = base_dir / dxf
+            return part_from_dxf(dxf, int(d.get("quantity", 0)), d.get("id"))
         holes = [Hole(**h) for h in d.get("holes", [])]
         return cls(
             id=str(d["id"]),
@@ -75,18 +93,19 @@ class Order:
     parts: list[Part]
 
     @classmethod
-    def from_dict(cls, d: dict[str, Any]) -> Order:
+    def from_dict(cls, d: dict[str, Any], base_dir: Path | None = None) -> Order:
         return cls(
             order_id=str(d["order_id"]),
             customer=str(d.get("customer", "")),
             material=str(d["material"]),
             thickness_mm=float(d["thickness_mm"]),
-            parts=[Part.from_dict(p) for p in d.get("parts", [])],
+            parts=[Part.from_dict(p, base_dir) for p in d.get("parts", [])],
         )
 
     @classmethod
     def load(cls, path: str | Path) -> Order:
-        return cls.from_dict(json.loads(Path(path).read_text(encoding="utf-8")))
+        path = Path(path)
+        return cls.from_dict(json.loads(path.read_text(encoding="utf-8")), path.parent)
 
 
 @dataclass

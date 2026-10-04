@@ -1,0 +1,10 @@
+{
+  "order_id": "ORD-0003",
+  "customer": "Музей (демо)",
+  "material": "steel_s235",
+  "thickness_mm": 3,
+  "parts": [
+    {"id": "flange", "dxf": "flange_ok.dxf", "quantity": 12},
+    {"id": "bracket", "width_mm": 200, "height_mm": 120, "quantity": 20}
+  ]
+}

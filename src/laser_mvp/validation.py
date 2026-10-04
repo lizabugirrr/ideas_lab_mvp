@@ -4,18 +4,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from .models import Catalog, Order
+from .models import Catalog, Issue, Order
 
 MAX_QUANTITY = 10_000
 
-
-@dataclass
-class Issue:
-    level: str  # "error" | "warning"
-    code: str
-    message: str
-    part_id: str | None = None
-
+__all__ = ["Issue", "ValidationResult", "validate_order"]
 
 @dataclass
 class ValidationResult:
@@ -86,13 +79,16 @@ def validate_order(order: Order, catalog: Catalog) -> ValidationResult:
             if h.diameter_mm >= short_side:
                 res.add("error", "hole_too_big", f"Отвір Ø{h.diameter_mm} мм більший за деталь", p.id)
 
-        if p.open_contours:
+        # Аналіз DXF уже повідомив про розімкнені контури детальніше
+        if p.open_contours and not p.dxf_issues:
             res.add(
                 "error",
                 "open_contour",
                 f"У кресленні {p.open_contours} незамкнених контурів",
                 p.id,
             )
+        for issue in p.dxf_issues:
+            res.add(issue.level, issue.code, issue.message, p.id)
 
         if short_side < 2 * order.thickness_mm:
             res.add(
