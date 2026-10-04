@@ -122,7 +122,7 @@ def create_app(
 
     @app.get("/api/catalog")
     def catalog(s: Session = Depends(db)) -> dict[str, Any]:
-        return svc.catalog_json(s) | {"pricing": settings.pricing}
+        return svc.catalog_json(s, settings.material_order) | {"pricing": settings.pricing}
 
     @app.post("/api/drawings")
     async def upload_drawing(file: UploadFile = File(...), s: Session = Depends(db)):

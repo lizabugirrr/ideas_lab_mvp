@@ -44,6 +44,7 @@ class Settings:
     pricing: dict[str, Any]
     quote_budget_s: float = 1.0
     plan_budget_s: float = 4.0
+    material_order: tuple[str, ...] = ()  # порядок марок і категорій, як у файлі каталогу
 
     @property
     def nest_kwargs(self) -> dict[str, float]:
@@ -94,7 +95,7 @@ def load_catalog(session: Session, path: str | Path) -> Settings:
         row.sheet_sizes = m["sheets_mm"]
         row.thicknesses = m["thicknesses_mm"]
         session.add(row)
-    return Settings(data["machine"], data["pricing"])
+    return Settings(data["machine"], data["pricing"], material_order=tuple(data["materials"]))
 
 
 def seed_demo_stock(session: Session) -> None:
@@ -149,12 +150,14 @@ def material_label(m: Material, thickness: float) -> str:
     return f"{m.name}, {thickness:g} мм"
 
 
-def catalog_json(session: Session) -> dict[str, Any]:
+def catalog_json(session: Session, order: tuple[str, ...] = ()) -> dict[str, Any]:
     stock: dict[tuple[str, float], list[Sheet]] = defaultdict(list)
     for s in session.scalars(select(Sheet).where(Sheet.status == "available")):
         stock[(s.material_id, s.thickness)].append(s)
     categories: dict[str, list] = defaultdict(list)
-    for m in session.scalars(select(Material).order_by(Material.category, Material.grade)):
+    rank = {mid: i for i, mid in enumerate(order)}
+    rows = sorted(session.scalars(select(Material)), key=lambda m: (rank.get(m.id, len(rank)), m.id))
+    for m in rows:
         ths = []
         for t in sorted(m.thicknesses, key=float):
             sheets = stock.get((m.id, float(t)), [])
