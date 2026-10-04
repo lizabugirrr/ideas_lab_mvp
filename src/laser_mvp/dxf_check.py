@@ -3,22 +3,26 @@
 Збирає з окремих сутностей (LINE, ARC, LWPOLYLINE, SPLINE, блоки ...) контури і знаходить
 типові проблеми підготовки файлу:
 
-* розімкнені контури — кінці ліній «роз'їхались», з пропозицією з'єднати розрив;
-* розгалуження (T-подібні з'єднання, накладені лінії);
-* подвійні лінії — верстат ріже двічі;
+* розімкнені контури — кінці ліній «роз'їхались» (навіть на 0.1 мм), з пропозицією з'єднати;
+* розгалуження (T-подібні з'єднання);
+* подвійні та накладені лінії — верстат ріже двічі;
+* перетини контурів (напр. коло, що налазить на край деталі);
 * текст, розміри, штрихування, які не ріжуться;
 * невказані або нестандартні одиниці виміру;
 * отвори, менші за товщину металу.
 
-Потрібен `pip install .[dxf]`.
+Кожна проблема має `id`, координати `at` і, якщо можливо, дію `fix`, яку застосовує
+`apply_fixes`. Потрібен `pip install .[dxf]`.
 """
 
 from __future__ import annotations
 
+import io
 import math
 from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from .models import Issue
 
@@ -26,6 +30,8 @@ Point = tuple[float, float]
 
 JOIN_TOL_MM = 0.01  # кінці ближче за це вважаємо з'єднаними
 MAX_AUTOFIX_GAP_MM = 15.0  # розриви до цього розміру пропонуємо з'єднати автоматично
+OVERLAP_TOL_MM = 0.05  # лінії ближче за це вважаємо накладеними
+MIN_DUPLICATE_LEN_MM = 1.0
 FLATTEN_SAGITTA_MM = 0.05
 
 # $INSUNITS → множник до мм; 0 — одиниці не вказані
@@ -45,6 +51,7 @@ class Stroke:
     points: list[Point]
     closed: bool
     entity: str  # напр. "LINE #2A" — для повідомлень
+    handle: str | None = None  # None — сутність усередині блока, окремо не видаляється
     contour: int = -1
     duplicate: bool = False  # повністю повторює іншу лінію — у топології не враховується
 
@@ -96,8 +103,7 @@ class DxfReport:
         pts = [p for s in self.strokes for p in s.points]
         if not pts:
             return (0.0, 0.0, 0.0, 0.0)
-        xs, ys = [p[0] for p in pts], [p[1] for p in pts]
-        return (min(xs), min(ys), max(xs), max(ys))
+        return _bbox(pts)
 
     @property
     def size(self) -> tuple[float, float]:
@@ -113,16 +119,91 @@ class DxfReport:
         return sum(1 for c in self.contours if not c.closed)
 
     @property
+    def outers(self) -> list[Contour]:
+        return [c for c in self.contours if c.closed and c.outer and c.polygon]
+
+    @property
     def holes(self) -> list[Contour]:
         return [c for c in self.contours if c.closed and not c.outer]
 
     @property
     def net_area(self) -> float:
-        outer = sum(c.area for c in self.contours if c.closed and c.outer)
-        return max(outer - sum(c.area for c in self.holes), 0.0)
+        return max(sum(c.area for c in self.outers) - sum(c.area for c in self.holes), 0.0)
 
-    def add(self, level: str, code: str, message: str) -> None:
-        self.issues.append(Issue(level, code, message))
+    @property
+    def pierces(self) -> int:
+        """Кількість врізок: по одній на кожен контур."""
+        return len(self.contours)
+
+    def add(
+        self,
+        level: str,
+        code: str,
+        message: str,
+        at: Point | None = None,
+        fix: dict[str, Any] | None = None,
+    ) -> None:
+        n = sum(1 for i in self.issues if i.code == code) + 1
+        self.issues.append(
+            Issue(level, code, message, id=f"{code}-{n}",
+                  at=(round(at[0], 3), round(at[1], 3)) if at else None, fix=fix)
+        )
+
+    def outline(self):
+        """Геометрія деталі для розкрою (shapely): зовнішні контури з отворами.
+
+        Якщо контури розімкнені, повертає опуклу оболонку всіх ліній — достатньо для
+        оцінки ціни, але таку деталь має переглянути оператор (`outline_exact` = False).
+        """
+        from shapely import MultiPoint, Polygon, unary_union
+
+        polys = []
+        for o in self.outers:
+            outer = Polygon(o.polygon).buffer(0)
+            holes = [h for h in self.holes if _bbox_inside(h.bbox, o.bbox) and h.polygon]
+            for h in holes:
+                outer = outer.difference(Polygon(h.polygon).buffer(0))
+            polys.append(outer)
+        if self.open_contours or not polys:
+            pts = [p for s in self.strokes for p in s.points]
+            return MultiPoint(pts).convex_hull if len(pts) >= 3 else None
+        return unary_union(polys)
+
+    @property
+    def outline_exact(self) -> bool:
+        return self.open_contours == 0 and bool(self.outers)
+
+    def to_json(self) -> dict[str, Any]:
+        """Дані для візуалізації у браузері."""
+        strokes = []
+        for s in self.strokes:
+            closed = s.contour >= 0 and self.contours[s.contour].closed
+            strokes.append({
+                "points": [[round(x, 3), round(y, 3)] for x, y in s.points],
+                "closed": s.closed,
+                "status": "duplicate" if s.duplicate else "ok" if closed else "open",
+                "entity": s.entity,
+            })
+        w, h = self.size
+        return {
+            "ok": self.ok,
+            "bbox": [round(v, 3) for v in self.bbox],
+            "size_mm": [round(w, 2), round(h, 2)],
+            "cut_length_mm": round(self.cut_length, 1),
+            "pierces": self.pierces,
+            "net_area_mm2": round(self.net_area, 1),
+            "outline_exact": self.outline_exact,
+            "hole_sizes_mm": sorted(
+                round(min(h.bbox[2] - h.bbox[0], h.bbox[3] - h.bbox[1]), 2) for h in self.holes
+            ),
+            "unit_scale": self.unit_scale,
+            "strokes": strokes,
+            "issues": [
+                {"id": i.id, "level": i.level, "code": i.code, "message": i.message,
+                 "at": i.at, "fix": i.fix}
+                for i in self.issues
+            ],
+        }
 
 
 def _dist(a: Point, b: Point) -> float:
@@ -152,18 +233,31 @@ def _bbox_inside(inner: tuple, outer: tuple) -> bool:
 # ---------------------------------------------------------------- читання DXF
 
 
-def _extract(entities, scale: float, report: DxfReport, skipped: dict[str, int]) -> None:
+def load_doc(source: str | Path | bytes):
+    """Читає DXF з файлу або байтів; `recover` переживає більшість пошкоджених файлів."""
+    from ezdxf import recover
+
+    if isinstance(source, bytes):
+        doc, _ = recover.read(io.BytesIO(source))
+    else:
+        doc, _ = recover.readfile(str(source))
+    return doc
+
+
+def _extract(entities, scale: float, report: DxfReport, skipped: dict[str, int],
+             in_block: bool = False) -> None:
     from ezdxf import path as ezpath
 
     for e in entities:
         kind = e.dxftype()
         if kind == "INSERT":
-            _extract(e.virtual_entities(), scale, report, skipped)
+            _extract(e.virtual_entities(), scale, report, skipped, in_block=True)
             continue
         if kind not in CUT_TYPES:
             skipped[kind] += 1
             continue
-        label = f"{kind} #{e.dxf.handle}" if e.dxf.handle else kind
+        handle = None if in_block else e.dxf.handle
+        label = f"{kind} #{handle}" if handle else f"{kind} (у блоці)"
         if kind == "LINE":
             pts = [tuple(e.dxf.start)[:2], tuple(e.dxf.end)[:2]]
         else:
@@ -172,12 +266,14 @@ def _extract(entities, scale: float, report: DxfReport, skipped: dict[str, int])
         # прибираємо послідовні дублікати точок
         pts = [p for i, p in enumerate(pts) if i == 0 or _dist(p, pts[i - 1]) > 1e-9]
         if len(pts) < 2:
-            report.add("warning", "zero_length", f"{label}: лінія нульової довжини")
+            report.add("warning", "zero_length", f"{label}: лінія нульової довжини",
+                       at=pts[0] if pts else None,
+                       fix={"action": "delete", "handle": handle} if handle else None)
             continue
         closed = len(pts) > 2 and _dist(pts[0], pts[-1]) <= JOIN_TOL_MM
         if closed:
             pts = pts[:-1]
-        report.strokes.append(Stroke(pts, closed, label))
+        report.strokes.append(Stroke(pts, closed, label, handle))
 
 
 # ---------------------------------------------------------------- топологія
@@ -264,12 +360,13 @@ def _build_contours(report: DxfReport) -> None:
         if c.closed:
             c.outer = not any(_bbox_inside(c.bbox, o.bbox) for o in report.contours if o is not c)
 
-    if branch_points:
+    for p in branch_points:
         report.add(
             "warning",
             "branching",
-            f"{len(branch_points)} точок, де сходяться понад дві лінії (T-подібні з'єднання "
-            f"або накладені лінії), напр. {_fmt(branch_points[0])}",
+            f"У точці {_fmt(p)} сходяться понад дві лінії (T-подібне з'єднання) — "
+            "верстат не знатиме, куди різати далі",
+            at=p,
         )
 
 
@@ -292,6 +389,10 @@ def _walk(e0: int, ends, adj, strokes: list[Stroke]) -> list[Point]:
 # ---------------------------------------------------------------- перевірки
 
 
+def _join_fix(a: Point, b: Point) -> dict[str, Any]:
+    return {"action": "join", "a": [a[0], a[1]], "b": [b[0], b[1]]}
+
+
 def _propose_gap_fixes(report: DxfReport, max_gap: float) -> None:
     pts = report.dangling
     pairs = sorted(
@@ -307,48 +408,114 @@ def _propose_gap_fixes(report: DxfReport, max_gap: float) -> None:
         report.gap_fixes.append(GapFix(pts[i], pts[j]))
 
     for fix in report.gap_fixes:
+        mid = ((fix.a[0] + fix.b[0]) / 2, (fix.a[1] + fix.b[1]) / 2)
         report.add(
             "error",
             "open_contour",
             f"Розімкнений контур: кінці роз'їхались на {fix.distance:.2f} мм "
-            f"між {_fmt(fix.a)} і {_fmt(fix.b)} — можна з'єднати автоматично",
+            f"між {_fmt(fix.a)} і {_fmt(fix.b)}",
+            at=mid,
+            fix=_join_fix(fix.a, fix.b),
         )
-    for i, p in enumerate(pts):
-        if i not in used:
-            report.add(
-                "error",
-                "dangling_end",
-                f"Кінець лінії в {_fmt(p)} ні з чим не з'єднаний, а поруч (до {max_gap:.0f} мм) "
-                "немає пари — потрібне ручне виправлення",
-            )
-
-
-def _seg_key(a: Point, b: Point) -> tuple:
-    ra, rb = (round(a[0], 2), round(a[1], 2)), (round(b[0], 2), round(b[1], 2))
-    return (ra, rb) if ra <= rb else (rb, ra)
+    rest = [i for i in range(len(pts)) if i not in used]
+    for i in rest:
+        p = pts[i]
+        # Пропонуємо найближчий вільний кінець, але це вже рішення користувача
+        partner = min((j for j in rest if j != i), key=lambda j: _dist(p, pts[j]), default=None)
+        fix = _join_fix(p, pts[partner]) if partner is not None and i < partner else None
+        report.add(
+            "error",
+            "dangling_end",
+            f"Кінець лінії в {_fmt(p)} ні з чим не з'єднаний, а поруч (до {max_gap:.0f} мм) "
+            "немає пари" + (f" — найближчий кінець за {_dist(p, pts[partner]):.1f} мм"
+                            if partner is not None else ""),
+            at=p,
+            fix=fix,
+        )
 
 
 def _mark_duplicates(report: DxfReport) -> None:
-    """Лінія — дублікат, якщо кожен її відрізок уже є в якійсь іншій лінії
-    (напр. LINE поверх ребра полілінії). Із двох однакових ліній дублікатом стає одна."""
-    owners: dict[tuple, set[int]] = defaultdict(set)
-    for i, s in enumerate(report.strokes):
-        for a, b in s.segments:
-            owners[_seg_key(a, b)].add(i)
-    dupes = 0
-    for i, s in enumerate(report.strokes):
-        keys = [_seg_key(a, b) for a, b in s.segments]
-        if keys and all(owners[k] - {i} for k in keys):
-            s.duplicate = True
-            dupes += 1
-            for k in keys:
-                owners[k].discard(i)
-    if dupes:
+    """Дублікат — лінія, яку повністю покривають інші (подвійне коло, LINE поверх ребра
+    полілінії, коротка лінія на довгій). Часткове накладання — окреме попередження."""
+    from shapely import LineString, STRtree, unary_union
+
+    lines = []
+    for s in report.strokes:
+        pts = s.points + [s.points[0]] if s.closed else s.points
+        lines.append(LineString(pts))
+    tree = STRtree(lines)
+    alive = [True] * len(lines)
+
+    def cover_of(i: int):
+        near = [j for j in tree.query(lines[i].buffer(OVERLAP_TOL_MM)) if j != i and alive[j]]
+        return unary_union([lines[j] for j in near]).buffer(OVERLAP_TOL_MM) if near else None
+
+    for i, line in enumerate(lines):
+        # Короткі лінії (напр. перемичка 0.1 мм після автоз'єднання) завжди лежать у допуску
+        # сусідніх ліній — їх не вважаємо дублікатами
+        if line.length <= MIN_DUPLICATE_LEN_MM:
+            continue
+        cover = cover_of(i)
+        if cover is None or line.difference(cover).length > OVERLAP_TOL_MM * 2:
+            continue
+        s = report.strokes[i]
+        s.duplicate = True
+        alive[i] = False
+        c = line.interpolate(0.5, normalized=True)
         report.add(
             "warning",
             "duplicate_geometry",
-            f"{dupes} подвійних ліній — верстат пройде одним місцем двічі (зайвий час і перепал)",
+            f"{s.entity}: подвійна лінія — верстат пройде одним місцем двічі "
+            "(зайвий час і перепал)",
+            at=(c.x, c.y),
+            fix={"action": "delete", "handle": s.handle} if s.handle else None,
         )
+
+    reported: set[tuple[int, int]] = set()  # пара ліній дає одне попередження, а не два
+    for i, line in enumerate(lines):
+        cover = cover_of(i) if alive[i] else None
+        if cover is None:
+            continue
+        overlap_len = line.length - line.difference(cover).length
+        c = line.intersection(cover).centroid if overlap_len > 1.0 else None
+        if c is not None and (key := (round(c.x), round(c.y))) not in reported:
+            reported.add(key)
+            report.add(
+                "warning",
+                "overlap",
+                f"{report.strokes[i].entity}: накладається на іншу лінію на {overlap_len:.1f} мм",
+                at=(c.x, c.y),
+            )
+
+
+def _check_intersections(report: DxfReport) -> None:
+    """Замкнені контури не мають перетинатися: коло, що налазить на край, дає брак."""
+    from shapely import LinearRing, Polygon, STRtree
+
+    closed = [(i, c) for i, c in enumerate(report.contours) if c.closed and len(c.polygon) >= 3]
+    rings = [LinearRing(c.polygon) for _, c in closed]
+    for k, (_, c) in enumerate(closed):
+        if not Polygon(c.polygon).is_valid:
+            pt = rings[k].representative_point()
+            report.add("error", "self_intersection", "Контур перетинає сам себе", at=(pt.x, pt.y))
+    tree = STRtree(rings)
+    for a in range(len(rings)):
+        for b in tree.query(rings[a]):
+            if b <= a or not rings[a].intersects(rings[b]):
+                continue
+            ca, cb = closed[a][1], closed[b][1]
+            small = ca if ca.area <= cb.area else cb
+            p = rings[a].intersection(rings[b]).representative_point()
+            strokes = [report.strokes[i] for i in small.strokes]
+            handle = strokes[0].handle if len(strokes) == 1 else None
+            report.add(
+                "error",
+                "intersection",
+                f"Контури перетинаються біля {_fmt((p.x, p.y))} — напр. отвір налазить на край "
+                "деталі. Видаліть або пересуньте менший контур",
+                at=(p.x, p.y),
+                fix={"action": "delete", "handle": handle} if handle else None,
+            )
 
 
 def check_small_features(report: DxfReport, thickness_mm: float) -> None:
@@ -360,17 +527,16 @@ def check_small_features(report: DxfReport, thickness_mm: float) -> None:
                 "small_hole",
                 f"Отвір {size:.1f} мм біля {_fmt((h.bbox[0], h.bbox[1]))} менший за товщину "
                 f"{thickness_mm} мм — можливий брак, рекомендується свердління",
+                at=((h.bbox[0] + h.bbox[2]) / 2, (h.bbox[1] + h.bbox[3]) / 2),
             )
 
 
 def analyze_dxf(
-    path: str | Path,
+    source: str | Path | bytes,
     thickness_mm: float | None = None,
     max_autofix_gap_mm: float = MAX_AUTOFIX_GAP_MM,
 ) -> DxfReport:
-    import ezdxf
-
-    doc = ezdxf.readfile(str(path))
+    doc = load_doc(source)
     report = DxfReport()
 
     units = doc.header.get("$INSUNITS", 0)
@@ -410,32 +576,53 @@ def analyze_dxf(
     _mark_duplicates(report)
     _build_contours(report)
     _propose_gap_fixes(report, max_autofix_gap_mm)
+    _check_intersections(report)
 
-    outers = [c for c in report.contours if c.closed and c.outer]
+    outers = report.outers
     if len(outers) > 1:
         report.add(
             "warning",
             "multiple_parts",
-            f"У файлі {len(outers)} окремих зовнішніх контурів — це кілька деталей? "
-            "Уточніть кількість для кожної",
+            f"У файлі {len(outers)} окремих зовнішніх контурів — вони будуть вирізані "
+            "як один комплект. Якщо це різні деталі, завантажте їх окремими файлами",
         )
     if thickness_mm is not None:
         check_small_features(report, thickness_mm)
     return report
 
 
-def apply_gap_fixes(src: str | Path, dst: str | Path, report: DxfReport) -> int:
-    """Додає перемички на місці розривів (шар AUTOFIX) і зберігає новий файл."""
-    import ezdxf
+# ---------------------------------------------------------------- виправлення
 
-    doc = ezdxf.readfile(str(src))
+
+def apply_fixes(source: str | Path | bytes, fixes: list[dict[str, Any]], unit_scale: float) -> bytes:
+    """Застосовує дії `fix` з проблем (з'єднати розрив, видалити дублікат) і повертає новий DXF.
+
+    З'єднання додаються лініями на шар AUTOFIX, щоб їх було видно в CAD."""
+    doc = load_doc(source)
     if "AUTOFIX" not in doc.layers:
         doc.layers.add("AUTOFIX", color=1)
     msp = doc.modelspace()
-    k = report.unit_scale
-    for fix in report.gap_fixes:
-        msp.add_line(
-            (fix.a[0] / k, fix.a[1] / k), (fix.b[0] / k, fix.b[1] / k), dxfattribs={"layer": "AUTOFIX"}
-        )
-    doc.saveas(str(dst))
-    return len(report.gap_fixes)
+    k = unit_scale
+    deleted: set[str] = set()
+    for fix in fixes:
+        if fix["action"] == "join":
+            a, b = fix["a"], fix["b"]
+            msp.add_line((a[0] / k, a[1] / k), (b[0] / k, b[1] / k), dxfattribs={"layer": "AUTOFIX"})
+        elif fix["action"] == "delete":
+            h = fix["handle"]
+            e = doc.entitydb.get(h)
+            if e is not None and h not in deleted:
+                msp.delete_entity(e)
+                deleted.add(h)
+        else:
+            raise ValueError(f"Невідома дія виправлення: {fix['action']}")
+    stream = io.StringIO()
+    doc.write(stream)
+    return stream.getvalue().encode(doc.output_encoding)
+
+
+def apply_gap_fixes(src: str | Path, dst: str | Path, report: DxfReport) -> int:
+    """Додає перемички на місці розривів і зберігає новий файл (для CLI)."""
+    fixes = [_join_fix(f.a, f.b) for f in report.gap_fixes]
+    Path(dst).write_bytes(apply_fixes(src, fixes, report.unit_scale))
+    return len(fixes)

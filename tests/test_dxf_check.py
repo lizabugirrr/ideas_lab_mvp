@@ -5,7 +5,7 @@ import pytest
 
 ezdxf = pytest.importorskip("ezdxf")
 
-from laser_mvp.dxf_check import analyze_dxf, apply_gap_fixes
+from laser_mvp.dxf_check import analyze_dxf, apply_fixes, apply_gap_fixes
 from laser_mvp.models import Catalog, Order
 from laser_mvp.pipeline import process_order
 from laser_mvp.svg import dxf_report_to_svg
@@ -171,3 +171,59 @@ def test_order_with_dxf_parts(tmp_path):
     res = process_order(bad, catalog)
     assert res.status == "rejected"
     assert {i.code for i in res.validation.issues} == {"open_contour"}
+
+
+def test_tiny_gap_0_1mm_is_detected_and_fixed_from_bytes(tmp_path):
+    doc, msp = _doc()
+    _rect_lines(msp, 200, 100, gap_corner=0.1)
+    data = _save(doc, tmp_path).read_bytes()
+    r = analyze_dxf(data)
+    (issue,) = r.issues
+    assert issue.code == "open_contour" and issue.fix["action"] == "join"
+    assert issue.at == pytest.approx((0, 0.05))
+    fixed = analyze_dxf(apply_fixes(data, [issue.fix], r.unit_scale))
+    assert fixed.ok and fixed.outline_exact
+
+
+def test_circle_overlapping_edge_is_intersection_with_delete_fix(tmp_path):
+    doc, msp = _doc()
+    _rect_lines(msp, 200, 100)
+    msp.add_circle((200, 50), 10)  # коло налазить на правий край
+    data = _save(doc, tmp_path).read_bytes()
+    r = analyze_dxf(data)
+    (issue,) = [i for i in r.issues if i.code == "intersection"]
+    assert issue.level == "error" and issue.fix["action"] == "delete"
+    fixed = analyze_dxf(apply_fixes(data, [issue.fix], r.unit_scale))
+    assert fixed.ok and not fixed.issues
+
+
+def test_duplicate_circle_delete_fix(tmp_path):
+    doc, msp = _doc()
+    _rect_lines(msp, 200, 100)
+    msp.add_circle((50, 50), 10)
+    msp.add_circle((50, 50), 10)
+    data = _save(doc, tmp_path).read_bytes()
+    r = analyze_dxf(data)
+    (issue,) = r.issues
+    assert issue.code == "duplicate_geometry" and issue.fix["action"] == "delete"
+    assert not analyze_dxf(apply_fixes(data, [issue.fix], r.unit_scale)).issues
+
+
+def test_partial_overlap_reported_once(tmp_path):
+    doc, msp = _doc()
+    _rect_lines(msp, 200, 100)
+    msp.add_line((50, 0), (250, 0))  # частково лежить на нижньому ребрі
+    codes = [i.code for i in analyze_dxf(_save(doc, tmp_path)).issues]
+    assert codes.count("overlap") == 1
+
+
+def test_outline_and_json(tmp_path):
+    doc, msp = _doc()
+    _rect_lines(msp, 200, 100)
+    msp.add_circle((50, 50), 10)
+    r = analyze_dxf(_save(doc, tmp_path))
+    outline = r.outline()
+    assert outline.area == pytest.approx(200 * 100 - math.pi * 100, rel=1e-3)
+    j = r.to_json()
+    assert j["pierces"] == 2 and j["outline_exact"]
+    assert {s["status"] for s in j["strokes"]} == {"ok"}

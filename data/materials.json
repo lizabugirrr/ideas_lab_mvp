@@ -1,56 +1,279 @@
 {
+  "_note": "Демо-значення. Ціни в грн, швидкості орієнтовні для волоконного лазера 3 кВт — замініть на дані виробництва.",
   "machine": {
-    "max_sheet_mm": [3000, 1500],
+    "max_sheet_mm": [
+      3000,
+      1500
+    ],
     "kerf_mm": 0.2,
     "part_gap_mm": 5.0,
     "sheet_margin_mm": 10.0
   },
   "materials": {
     "steel_s235": {
+      "category": "Чорна сталь",
+      "grade": "S235 (Ст3)",
       "name": "Сталь конструкційна S235",
       "density_kg_m3": 7850,
-      "price_per_kg": 1.1,
-      "sheets_mm": [[3000, 1500], [2500, 1250], [2000, 1000]],
+      "price_per_kg": 48,
+      "sheets_mm": [
+        [
+          3000,
+          1500
+        ],
+        [
+          2500,
+          1250
+        ],
+        [
+          2000,
+          1000
+        ]
+      ],
       "thicknesses_mm": {
-        "1":  {"cut_speed_mm_min": 9000},
-        "2":  {"cut_speed_mm_min": 6000},
-        "3":  {"cut_speed_mm_min": 4500},
-        "5":  {"cut_speed_mm_min": 3000},
-        "8":  {"cut_speed_mm_min": 1800},
-        "10": {"cut_speed_mm_min": 1300},
-        "20": {"cut_speed_mm_min": 600}
+        "1": {
+          "cut_speed_mm_min": 9000,
+          "pierce_s": 0.45
+        },
+        "2": {
+          "cut_speed_mm_min": 6000,
+          "pierce_s": 0.6
+        },
+        "3": {
+          "cut_speed_mm_min": 4500,
+          "pierce_s": 0.75
+        },
+        "4": {
+          "cut_speed_mm_min": 3600,
+          "pierce_s": 0.9
+        },
+        "5": {
+          "cut_speed_mm_min": 3000,
+          "pierce_s": 1.05
+        },
+        "6": {
+          "cut_speed_mm_min": 2500,
+          "pierce_s": 1.2
+        },
+        "8": {
+          "cut_speed_mm_min": 1800,
+          "pierce_s": 1.5
+        },
+        "10": {
+          "cut_speed_mm_min": 1300,
+          "pierce_s": 1.8
+        },
+        "12": {
+          "cut_speed_mm_min": 1000,
+          "pierce_s": 2.1
+        },
+        "20": {
+          "cut_speed_mm_min": 600,
+          "pierce_s": 3.3
+        }
+      }
+    },
+    "steel_dx51d": {
+      "category": "Оцинкована сталь",
+      "grade": "DX51D+Z",
+      "name": "Сталь оцинкована DX51D",
+      "density_kg_m3": 7850,
+      "price_per_kg": 62,
+      "sheets_mm": [
+        [
+          2500,
+          1250
+        ],
+        [
+          2000,
+          1000
+        ]
+      ],
+      "thicknesses_mm": {
+        "0.5": {
+          "cut_speed_mm_min": 14000,
+          "pierce_s": 0.38
+        },
+        "0.8": {
+          "cut_speed_mm_min": 11000,
+          "pierce_s": 0.42
+        },
+        "1": {
+          "cut_speed_mm_min": 9000,
+          "pierce_s": 0.45
+        },
+        "1.5": {
+          "cut_speed_mm_min": 7500,
+          "pierce_s": 0.52
+        },
+        "2": {
+          "cut_speed_mm_min": 6000,
+          "pierce_s": 0.6
+        }
       }
     },
     "stainless_aisi304": {
+      "category": "Нержавіюча сталь",
+      "grade": "AISI 304",
       "name": "Нержавіюча сталь AISI 304",
       "density_kg_m3": 7900,
-      "price_per_kg": 4.2,
-      "sheets_mm": [[3000, 1500], [2000, 1000]],
+      "price_per_kg": 190,
+      "sheets_mm": [
+        [
+          3000,
+          1500
+        ],
+        [
+          2000,
+          1000
+        ]
+      ],
       "thicknesses_mm": {
-        "1": {"cut_speed_mm_min": 8000},
-        "2": {"cut_speed_mm_min": 5000},
-        "3": {"cut_speed_mm_min": 3500},
-        "5": {"cut_speed_mm_min": 1800},
-        "8": {"cut_speed_mm_min": 900}
+        "1": {
+          "cut_speed_mm_min": 8000,
+          "pierce_s": 0.45
+        },
+        "1.5": {
+          "cut_speed_mm_min": 6500,
+          "pierce_s": 0.52
+        },
+        "2": {
+          "cut_speed_mm_min": 5000,
+          "pierce_s": 0.6
+        },
+        "3": {
+          "cut_speed_mm_min": 3500,
+          "pierce_s": 0.75
+        },
+        "4": {
+          "cut_speed_mm_min": 2500,
+          "pierce_s": 0.9
+        },
+        "5": {
+          "cut_speed_mm_min": 1800,
+          "pierce_s": 1.05
+        },
+        "8": {
+          "cut_speed_mm_min": 900,
+          "pierce_s": 1.5
+        }
+      }
+    },
+    "stainless_aisi430": {
+      "category": "Нержавіюча сталь",
+      "grade": "AISI 430",
+      "name": "Нержавіюча сталь AISI 430 (магнітна)",
+      "density_kg_m3": 7700,
+      "price_per_kg": 140,
+      "sheets_mm": [
+        [
+          2000,
+          1000
+        ]
+      ],
+      "thicknesses_mm": {
+        "0.5": {
+          "cut_speed_mm_min": 12000,
+          "pierce_s": 0.38
+        },
+        "1": {
+          "cut_speed_mm_min": 8000,
+          "pierce_s": 0.45
+        },
+        "1.5": {
+          "cut_speed_mm_min": 6500,
+          "pierce_s": 0.52
+        },
+        "2": {
+          "cut_speed_mm_min": 5000,
+          "pierce_s": 0.6
+        }
       }
     },
     "aluminum_5754": {
+      "category": "Алюміній",
+      "grade": "AlMg3 (5754)",
       "name": "Алюміній AlMg3 (5754)",
       "density_kg_m3": 2660,
-      "price_per_kg": 5.0,
-      "sheets_mm": [[3000, 1500], [2000, 1000]],
+      "price_per_kg": 230,
+      "sheets_mm": [
+        [
+          3000,
+          1500
+        ],
+        [
+          2000,
+          1000
+        ]
+      ],
       "thicknesses_mm": {
-        "1": {"cut_speed_mm_min": 10000},
-        "2": {"cut_speed_mm_min": 7000},
-        "3": {"cut_speed_mm_min": 4500},
-        "5": {"cut_speed_mm_min": 2200},
-        "8": {"cut_speed_mm_min": 1000}
+        "1": {
+          "cut_speed_mm_min": 10000,
+          "pierce_s": 0.45
+        },
+        "1.5": {
+          "cut_speed_mm_min": 8500,
+          "pierce_s": 0.52
+        },
+        "2": {
+          "cut_speed_mm_min": 7000,
+          "pierce_s": 0.6
+        },
+        "3": {
+          "cut_speed_mm_min": 4500,
+          "pierce_s": 0.75
+        },
+        "4": {
+          "cut_speed_mm_min": 3200,
+          "pierce_s": 0.9
+        },
+        "5": {
+          "cut_speed_mm_min": 2200,
+          "pierce_s": 1.05
+        },
+        "8": {
+          "cut_speed_mm_min": 1000,
+          "pierce_s": 1.5
+        }
+      }
+    },
+    "brass_l63": {
+      "category": "Латунь і мідь",
+      "grade": "Л63",
+      "name": "Латунь Л63",
+      "density_kg_m3": 8500,
+      "price_per_kg": 520,
+      "sheets_mm": [
+        [
+          1500,
+          600
+        ]
+      ],
+      "thicknesses_mm": {
+        "0.5": {
+          "cut_speed_mm_min": 9000,
+          "pierce_s": 0.38
+        },
+        "1": {
+          "cut_speed_mm_min": 6000,
+          "pierce_s": 0.45
+        },
+        "2": {
+          "cut_speed_mm_min": 3000,
+          "pierce_s": 0.6
+        },
+        "3": {
+          "cut_speed_mm_min": 1800,
+          "pierce_s": 0.75
+        }
       }
     }
   },
   "pricing": {
-    "machine_rate_per_hour": 60.0,
+    "currency": "грн",
+    "machine_rate_per_hour": 2400.0,
     "pierce_time_s": 1.0,
-    "setup_fee": 15.0
+    "setup_fee": 150.0,
+    "min_order": 500.0
   }
 }

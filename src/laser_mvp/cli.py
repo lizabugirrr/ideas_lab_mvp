@@ -1,6 +1,7 @@
 """CLI:
     laser-mvp process <order.json> [--catalog data/materials.json] [--svg out/]
     laser-mvp check-dxf <part.dxf> [--thickness 3] [--svg report.svg] [--fix fixed.dxf]
+    laser-mvp serve [--host 127.0.0.1] [--port 8000]
 """
 
 from __future__ import annotations
@@ -29,8 +30,18 @@ def main(argv: list[str] | None = None) -> int:
     d.add_argument("--max-gap", type=float, default=15.0, help="Макс. розрив для автоз'єднання, мм")
     d.add_argument("--svg", type=Path, help="Зберегти креслення з підсвіткою проблем")
     d.add_argument("--fix", type=Path, help="Зберегти DXF з автоматично з'єднаними розривами")
+    w = sub.add_parser("serve", help="Запустити API вебзастосунку")
+    w.add_argument("--host", default="127.0.0.1")
+    w.add_argument("--port", type=int, default=8000)
+    w.add_argument("--reload", action="store_true")
     args = ap.parse_args(argv)
 
+    if args.cmd == "serve":
+        import uvicorn
+
+        uvicorn.run("laser_mvp.web.app:create_app", factory=True, host=args.host,
+                    port=args.port, reload=args.reload)
+        return 0
     if args.cmd == "check-dxf":
         return _check_dxf(args)
 

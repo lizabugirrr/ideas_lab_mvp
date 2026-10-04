@@ -10,8 +10,9 @@ requires-python = ">=3.11"
 dependencies = []
 
 [project.optional-dependencies]
-dxf = ["ezdxf>=1.3"]
-dev = ["pytest>=8", "ruff>=0.6"]
+dxf = ["ezdxf>=1.3", "shapely>=2.0"]
+web = ["fastapi>=0.110", "uvicorn>=0.29", "sqlalchemy>=2.0", "python-multipart", "numpy>=1.26", "scipy>=1.12", "shapely>=2.0", "ezdxf>=1.3"]
+dev = ["pytest>=8", "ruff>=0.6", "httpx"]
 
 [project.scripts]
 laser-mvp = "laser_mvp.cli:main"
@@ -25,3 +26,6 @@ testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 100
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.File", "fastapi.Header"]

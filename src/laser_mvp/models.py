@@ -15,6 +15,9 @@ class Issue:
     code: str
     message: str
     part_id: str | None = None
+    id: str | None = None
+    at: tuple[float, float] | None = None  # де на кресленні, мм
+    fix: dict[str, Any] | None = None  # дія для dxf_check.apply_fixes
 
 
 @dataclass
