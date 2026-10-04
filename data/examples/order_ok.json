@@ -1,0 +1,11 @@
+{
+  "order_id": "ORD-0001",
+  "customer": "ТОВ Приклад",
+  "material": "steel_s235",
+  "thickness_mm": 3,
+  "parts": [
+    {"id": "bracket", "width_mm": 200, "height_mm": 120, "quantity": 40, "holes": [{"diameter_mm": 10, "count": 4}]},
+    {"id": "plate",   "width_mm": 500, "height_mm": 300, "quantity": 10},
+    {"id": "washer",  "width_mm": 60,  "height_mm": 60,  "quantity": 100, "shape": "circle", "holes": [{"diameter_mm": 20, "count": 1}]}
+  ]
+}

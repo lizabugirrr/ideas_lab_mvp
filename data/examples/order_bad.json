@@ -1,0 +1,11 @@
+{
+  "order_id": "ORD-0002",
+  "customer": "ТОВ Помилка",
+  "material": "stainless_aisi304",
+  "thickness_mm": 12,
+  "parts": [
+    {"id": "huge",  "width_mm": 3500, "height_mm": 1600, "quantity": 1},
+    {"id": "tiny",  "width_mm": 0,    "height_mm": 50,   "quantity": 5},
+    {"id": "holey", "width_mm": 100,  "height_mm": 100,  "quantity": 2, "holes": [{"diameter_mm": 3, "count": 2}]}
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "machine": {
+    "max_sheet_mm": [3000, 1500],
+    "kerf_mm": 0.2,
+    "part_gap_mm": 5.0,
+    "sheet_margin_mm": 10.0
+  },
+  "materials": {
+    "steel_s235": {
+      "name": "Сталь конструкційна S235",
+      "density_kg_m3": 7850,
+      "price_per_kg": 1.1,
+      "sheets_mm": [[3000, 1500], [2500, 1250], [2000, 1000]],
+      "thicknesses_mm": {
+        "1":  {"cut_speed_mm_min": 9000},
+        "2":  {"cut_speed_mm_min": 6000},
+        "3":  {"cut_speed_mm_min": 4500},
+        "5":  {"cut_speed_mm_min": 3000},
+        "8":  {"cut_speed_mm_min": 1800},
+        "10": {"cut_speed_mm_min": 1300},
+        "20": {"cut_speed_mm_min": 600}
+      }
+    },
+    "stainless_aisi304": {
+      "name": "Нержавіюча сталь AISI 304",
+      "density_kg_m3": 7900,
+      "price_per_kg": 4.2,
+      "sheets_mm": [[3000, 1500], [2000, 1000]],
+      "thicknesses_mm": {
+        "1": {"cut_speed_mm_min": 8000},
+        "2": {"cut_speed_mm_min": 5000},
+        "3": {"cut_speed_mm_min": 3500},
+        "5": {"cut_speed_mm_min": 1800},
+        "8": {"cut_speed_mm_min": 900}
+      }
+    },
+    "aluminum_5754": {
+      "name": "Алюміній AlMg3 (5754)",
+      "density_kg_m3": 2660,
+      "price_per_kg": 5.0,
+      "sheets_mm": [[3000, 1500], [2000, 1000]],
+      "thicknesses_mm": {
+        "1": {"cut_speed_mm_min": 10000},
+        "2": {"cut_speed_mm_min": 7000},
+        "3": {"cut_speed_mm_min": 4500},
+        "5": {"cut_speed_mm_min": 2200},
+        "8": {"cut_speed_mm_min": 1000}
+      }
+    }
+  },
+  "pricing": {
+    "machine_rate_per_hour": 60.0,
+    "pierce_time_s": 1.0,
+    "setup_fee": 15.0
+  }
+}
