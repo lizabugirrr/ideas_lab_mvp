@@ -1,0 +1,20 @@
+# Render Blueprint: Dashboard → New → Blueprint → вибрати цей репозиторій.
+# Безкоштовний план: сервіс засинає після ~15 хв простою (перший запит ~1 хв),
+# а диск тимчасовий — SQLite-база в /data очищається при кожному деплої/перезапуску.
+services:
+  - type: web
+    name: laser-mvp
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/catalog
+    autoDeploy: true
+    envVars:
+      # Пароль кабінету оператора; Render попросить ввести його при створенні
+      - key: LASER_OPERATOR_TOKEN
+        sync: false
+    # Щоб замовлення не зникали, перейдіть на plan: starter і розкоментуйте:
+    # disk:
+    #   name: data
+    #   mountPath: /data
+    #   sizeGB: 1
