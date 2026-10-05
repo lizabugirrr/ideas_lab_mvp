@@ -56,14 +56,14 @@ export function Button({
       type="button"
       {...props}
       className={`inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition-colors disabled:cursor-not-allowed ${
-        size === "sm" ? "px-2.5 py-1 text-xs" : "px-3.5 py-2 text-sm"
+        size === "sm" ? "px-2.5 py-1 text-xs pointer-coarse:px-3 pointer-coarse:py-2" : "px-3.5 py-2 text-sm pointer-coarse:py-2.5"
       } ${BTN[variant]} ${className ?? ""}`}
     />
   );
 }
 
 export const inputCls =
-  "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm outline-none focus:border-slate-500 focus:ring-2 focus:ring-slate-200 disabled:bg-slate-50";
+  "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 sm:text-sm shadow-sm outline-none focus:border-slate-500 focus:ring-2 focus:ring-slate-200 disabled:bg-slate-50";
 
 export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: ReactNode }) {
   return (

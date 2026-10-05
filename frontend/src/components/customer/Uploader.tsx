@@ -31,11 +31,12 @@ export function Uploader({ onFiles, busy }: { onFiles: (files: File[]) => void; 
         {busy ? <Spinner className="border-slate-500 border-t-white" /> : <span aria-hidden>⬆</span>}
         Завантажити креслення
       </button>
-      <p className="text-xs text-slate-500">або перетягніть сюди файли .dxf</p>
+      <p className="text-xs text-slate-500 pointer-coarse:hidden">або перетягніть сюди файли .dxf</p>
+      <p className="hidden text-xs text-slate-500 pointer-coarse:block">файли .dxf з телефона, пошти чи хмари</p>
       <input
         ref={input}
         type="file"
-        accept=".dxf,.dwg"
+        accept=".dxf,.dwg,application/dxf,image/vnd.dxf,image/x-dxf,application/octet-stream"
         multiple
         hidden
         onChange={(e) => {

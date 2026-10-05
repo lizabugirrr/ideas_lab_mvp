@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { OrderStatusBadge } from "@/components/OrderStatus";
 import { OrderDetail } from "@/components/operator/OrderDetail";
 import { StockPanel } from "@/components/operator/StockPanel";
@@ -36,16 +36,26 @@ export default function OperatorPage() {
     return () => clearInterval(t);
   }, [reload]);
 
-  const open = (id: number) => api.operator.order(id).then(setSelected).catch(handle);
+  // На вузькому екрані деталі під списком — прокручуємо до них
+  const detailRef = useRef<HTMLDivElement>(null);
+  const open = (id: number) =>
+    api.operator
+      .order(id)
+      .then((o) => {
+        setSelected(o);
+        if (!window.matchMedia("(min-width: 1024px)").matches)
+          requestAnimationFrame(() => detailRef.current?.scrollIntoView({ behavior: "smooth" }));
+      })
+      .catch(handle);
 
   if (needToken) return <TokenGate onDone={() => { setNeedToken(false); reload(); }} />;
 
   return (
     <div className="space-y-4">
-      <div className="flex gap-1 rounded-lg bg-slate-200/60 p-1 text-sm font-medium w-fit">
+      <div className="flex w-fit gap-1 rounded-lg bg-slate-200/60 p-1 text-sm font-medium">
         {(["orders", "stock"] as const).map((t) => (
           <button key={t} type="button" onClick={() => setTab(t)}
-            className={`rounded-md px-4 py-1.5 ${tab === t ? "bg-white shadow-sm" : "text-slate-600"}`}>
+            className={`rounded-md px-4 py-1.5 pointer-coarse:py-2 ${tab === t ? "bg-white shadow-sm" : "text-slate-600"}`}>
             {t === "orders" ? "Замовлення" : "Склад листів"}
           </button>
         ))}
@@ -77,11 +87,13 @@ export default function OperatorPage() {
               ))}
             </ul>
           </Card>
-          {selected ? (
-            <OrderDetail order={selected} onChange={(o) => { setSelected(o); reload(); }} />
-          ) : (
-            <Card><p className="py-12 text-center text-sm text-slate-500">Оберіть замовлення зі списку.</p></Card>
-          )}
+          <div ref={detailRef} className="min-w-0 scroll-mt-4">
+            {selected ? (
+              <OrderDetail order={selected} onChange={(o) => { setSelected(o); reload(); }} />
+            ) : (
+              <Card><p className="py-12 text-center text-sm text-slate-500">Оберіть замовлення зі списку.</p></Card>
+            )}
+          </div>
         </div>
       )}
     </div>

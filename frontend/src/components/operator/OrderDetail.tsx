@@ -43,36 +43,38 @@ export function OrderDetail({ order, onChange }: { order: Order; onChange: (o: O
           {order.preorder && <Badge color="amber">передзамовлення</Badge>}
         </div>
         {order.comment && <p className="mb-3 rounded-lg bg-slate-50 px-3 py-2 text-sm">💬 {order.comment}</p>}
-        <table className="w-full text-sm">
-          <thead className="text-left text-xs text-slate-500">
-            <tr>
-              <th className="py-1 font-medium">Креслення</th>
-              <th className="py-1 font-medium">Метал</th>
-              <th className="py-1 text-right font-medium">К-сть</th>
-              <th className="py-1 text-right font-medium">Сума</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {order.items.map((i) => (
-              <tr key={i.id} className="align-top">
-                <td className="py-1.5">
-                  <span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm" style={{ background: colors[i.id] }} />
-                  {i.drawing_id ? (
-                    <a className="text-blue-700 underline" href={api.dxfUrl(i.drawing_id)}>{i.filename}</a>
-                  ) : (
-                    i.filename
-                  )}
-                  {i.warnings.map((w) => (
-                    <div key={w} className="text-xs text-amber-700">{w}</div>
-                  ))}
-                </td>
-                <td className="py-1.5 text-slate-600">{i.material_label}</td>
-                <td className="py-1.5 text-right">{i.quantity}</td>
-                <td className="py-1.5 text-right">{i.price ? money(i.price.total) : "—"}</td>
+        <div className="-mx-4 overflow-x-auto px-4">
+          <table className="w-full min-w-[420px] text-sm">
+            <thead className="text-left text-xs text-slate-500">
+              <tr>
+                <th className="py-1 pr-3 font-medium">Креслення</th>
+                <th className="py-1 pr-3 font-medium">Метал</th>
+                <th className="py-1 text-right font-medium">К-сть</th>
+                <th className="py-1 text-right font-medium">Сума</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {order.items.map((i) => (
+                <tr key={i.id} className="align-top">
+                  <td className="py-1.5 pr-3">
+                    <span className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm" style={{ background: colors[i.id] }} />
+                    {i.drawing_id ? (
+                      <a className="text-blue-700 underline" href={api.dxfUrl(i.drawing_id)}>{i.filename}</a>
+                    ) : (
+                      i.filename
+                    )}
+                    {i.warnings.map((w) => (
+                      <div key={w} className="text-xs text-amber-700">{w}</div>
+                    ))}
+                  </td>
+                  <td className="py-1.5 pr-3 text-slate-600">{i.material_label}</td>
+                  <td className="py-1.5 text-right">{i.quantity}</td>
+                  <td className="py-1.5 text-right">{i.price ? money(i.price.total) : "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </Card>
 
       {order.drawings && (

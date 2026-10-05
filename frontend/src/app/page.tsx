@@ -157,7 +157,7 @@ export default function CustomerPage() {
   }
 
   return (
-    <div className="grid grid-cols-1 gap-5 xl:grid-cols-[260px_minmax(0,1fr)_440px]">
+    <div className="grid grid-cols-1 gap-5 pb-20 xl:grid-cols-[260px_minmax(0,1fr)_440px] xl:pb-0">
       {/* 1. Креслення */}
       <div className="space-y-4">
         <Uploader onFiles={upload} busy={uploading} />
@@ -209,7 +209,7 @@ export default function CustomerPage() {
                 analysis={active.analysis}
                 selected={selectedIssue}
                 onSelect={setSelectedIssue}
-                className="h-[420px] border border-slate-100"
+                className="h-[300px] border border-slate-100 sm:h-[420px]"
               />
               <dl className="mt-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
                 <Stat label="Габарит" value={`${active.analysis.size_mm[0]} × ${active.analysis.size_mm[1]} мм`} />
@@ -257,7 +257,7 @@ export default function CustomerPage() {
       </div>
 
       {/* 3. Кошик */}
-      <div className="space-y-4">
+      <div id="cart" className="scroll-mt-4 space-y-4">
         <Card title="Кошик" actions={quoting ? <Spinner /> : null}>
           {!cart.length && <p className="text-sm text-slate-500">Кошик порожній.</p>}
           <ul className="space-y-2">
@@ -367,6 +367,21 @@ export default function CustomerPage() {
           </Card>
         )}
       </div>
+
+      {/* На телефоні кошик далеко внизу — тримаємо підсумок під рукою */}
+      {cart.length > 0 && (
+        <a
+          href="#cart"
+          className="fixed inset-x-3 bottom-3 z-10 flex items-center justify-between gap-3 rounded-xl bg-slate-900 px-4 py-3 text-sm text-white shadow-lg xl:hidden"
+          style={{ marginBottom: "env(safe-area-inset-bottom)" }}
+        >
+          <span>
+            Кошик · {cart.length} поз.
+            {quoting && <Spinner className="ml-2 border-slate-500 border-t-white align-middle" />}
+          </span>
+          <span className="font-semibold">{quote ? money(quote.total, quote.currency) : "…"} ↓</span>
+        </a>
+      )}
     </div>
   );
 }

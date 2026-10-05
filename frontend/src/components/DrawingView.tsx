@@ -104,14 +104,14 @@ export function DrawingView({
               onSelect?.(null);
               reset();
             }}
-            className="rounded-md border border-slate-200 bg-white/90 px-2 py-1 text-xs text-slate-600 shadow-sm hover:bg-slate-50"
+            className="rounded-md border border-slate-200 bg-white/90 px-2 py-1 text-xs text-slate-600 shadow-sm hover:bg-slate-50 pointer-coarse:px-3 pointer-coarse:py-2"
           >
             Весь кресленик
           </button>
         </div>
       )}
       {legend && (
-        <div className="pointer-events-none absolute bottom-2 left-2 flex flex-wrap gap-3 rounded-md bg-white/90 px-2 py-1 text-[11px] text-slate-600">
+        <div className="pointer-events-none absolute bottom-2 left-2 right-2 flex flex-wrap gap-x-3 gap-y-0.5 rounded-md bg-white/90 px-2 py-1 text-[10px] sm:right-auto sm:text-[11px] text-slate-600">
           <Legend color={STROKE.ok} label="контур" />
           <Legend color={STROKE.open} label="розімкнений" />
           <Legend color={STROKE.duplicate} label="подвійна лінія" />

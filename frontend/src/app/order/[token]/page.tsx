@@ -26,18 +26,20 @@ export default function OrderPage({ params }: PageProps<"/order/[token]">) {
         title={`Замовлення №${order.id}`}
         actions={<OrderStatusBadge status={order.status} label={order.status_label} />}
       >
-        <table className="w-full text-sm">
-          <tbody className="divide-y divide-slate-100">
-            {order.items.map((i) => (
-              <tr key={i.id}>
-                <td className="py-1.5">{i.filename}</td>
-                <td className="py-1.5 text-slate-500">{i.material_label}</td>
-                <td className="py-1.5 text-right">{i.quantity} шт</td>
-                <td className="py-1.5 text-right">{i.price ? money(i.price.total) : "—"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <ul className="divide-y divide-slate-100 text-sm">
+          {order.items.map((i) => (
+            <li key={i.id} className="flex items-start justify-between gap-3 py-2">
+              <div className="min-w-0">
+                <div className="break-all">{i.filename}</div>
+                <div className="text-xs text-slate-500">{i.material_label}</div>
+              </div>
+              <div className="shrink-0 text-right">
+                <div>{i.price ? money(i.price.total) : "—"}</div>
+                <div className="text-xs text-slate-500">{i.quantity} шт</div>
+              </div>
+            </li>
+          ))}
+        </ul>
         <div className="mt-3 flex justify-between border-t border-slate-100 pt-3 font-semibold">
           <span>Разом</span>
           <span>{money(order.quote.total, order.quote.currency)}</span>
